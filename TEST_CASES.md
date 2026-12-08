@@ -10,7 +10,7 @@ All checks run with `python -m pytest -v`. Tests use HTTP requests and assertion
 | OPT-04 | Options | PATCH availability | 200, updated only selected field |
 | OPT-05 | Options | DELETE option then GET | 204 then 404 |
 | OPT-06 | Options | Student attempts POST/PATCH/DELETE | 403 |
-| OPT-07 | Options | Missing demo identity header | 401 |
+| OPT-07 | Options | Missing bearer token | 401 |
 | OPT-08 | Options | Invalid price/category/extra keys | 422 |
 | OPT-09 | Options | POST duplicate option code | 409 |
 | OPT-10 | Options | Filter, sort, paginate options | 200, correct metadata/data |
@@ -27,7 +27,7 @@ All checks run with `python -m pytest -v`. Tests use HTTP requests and assertion
 | ORD-09 | Orders | Wrong category or missing option | 400 |
 | ORD-10 | Orders | Order without binding | 201, correct per-page quote |
 | ORD-11 | Orders | List filter and pagination | 200, correct metadata |
-| ORD-12 | Orders | Missing/unknown user header | 401 |
+| ORD-12 | Orders | Missing bearer token or legacy header | 401 |
 | ORD-13 | Orders | Change catalog rate after order | Old snapshot unchanged until edit |
 | FLOW-01 | Workflow | DRAFT > SUBMITTED > PRINTING > READY > COLLECTED | 200 throughout |
 | FLOW-02 | Workflow | DRAFT > READY invalid jump | 409 |

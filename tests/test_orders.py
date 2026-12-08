@@ -76,7 +76,7 @@ def test_list_order_filter_and_pagination(client, student, sample_order):
 def test_missing_order_and_unauthorized_request(client, student, sample_order):
     assert client.get("/api/orders/999", headers=student).status_code == 404
     assert client.post("/api/orders", json=sample_order).status_code == 401
-    assert client.get("/api/orders", headers={"x-user-id": "random"}).status_code == 401
+    assert client.get("/api/orders", headers={"x-user-id": "admin-01"}).status_code == 401
 
 
 def test_patch_revalidates_pdf_name(client, student, sample_order):

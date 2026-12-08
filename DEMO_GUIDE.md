@@ -35,7 +35,7 @@ Teacher: Where is validation?
 Answer: `app/models.py` uses Pydantic. Zero copies, negative prices and invalid files are rejected with 422.
 
 Teacher: Why is another student forbidden?
-Answer: `app/orders.py` checks the order's student_id against the `x-user-id` demo header. If mismatched, it returns 403.
+Answer: `app/orders.py` checks the order's student_id against the user ID authenticated by the JWT. If mismatched, it returns 403.
 
 Teacher: Why does a 20-page order cost 150 BDT?
 Answer: `((20 pages * 2 BDT) + 35 BDT binding) * 2 copies = 150 BDT`.
@@ -43,5 +43,5 @@ Answer: `((20 pages * 2 BDT) + 35 BDT binding) * 2 copies = 150 BDT`.
 Teacher: Why did you not use Postman?
 Answer: The API calls and expected status/data checks are automated inside pytest tests; Postman is not needed to rerun the same cases.
 
-Teacher: Is there real authentication or database?
-Answer: No. The identity header is simulated for the lab, and data is stored in memory. I would use authentication and a persistent database in a production system.
+Teacher: How does authentication work?
+Answer: Start with a local sign-in or GitHub OAuth. Both issue a CampusPrint JWT. API calls include the JWT as a bearer token. The server verifies the token and looks up the caller's role. Print orders and the catalogue are stored in memory.

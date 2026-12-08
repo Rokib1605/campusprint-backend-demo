@@ -48,23 +48,45 @@ uvicorn app.main:app --reload       # Optional running server
 
 Interactive API docs are available at **http://127.0.0.1:8000/docs** after starting Uvicorn.
 
-## Demo users (x-user-id request header)
+## Authentication
 
-| Header value | Role | Allowed actions |
+CampusPrint accepts an app-issued JWT in the `Authorization: Bearer <token>` header. The previous identity header has been replaced. Tokens expire after 30 minutes.
+
+### Option 1. Local demo user
+
+In the terminal where you start Uvicorn, configure a signing secret and a password for any accounts you want to enable.
+
+```bash
+export CAMPUSPRINT_JWT_SECRET="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')"
+read -rsp 'Student password: ' CAMPUSPRINT_STUDENT_1605_PASSWORD
+echo
+export CAMPUSPRINT_STUDENT_1605_PASSWORD
+uvicorn app.main:app --reload
+```
+
+| User ID | Password environment variable | Role |
 |---|---|---|
-| `student-1605` | Student 1 | Create and manage own draft orders |
-| `student-1609` | Student 2 | Cannot view Student 1's orders |
-| `staff-01` | Staff | See all orders and advance printing workflow |
-| `admin-01` | Admin | Manage print options and advance printing workflow |
+| `student-1605` | `CAMPUSPRINT_STUDENT_1605_PASSWORD` | STUDENT |
+| `student-1609` | `CAMPUSPRINT_STUDENT_1609_PASSWORD` | STUDENT |
+| `staff-01` | `CAMPUSPRINT_STAFF_01_PASSWORD` | STAFF |
+| `admin-01` | `CAMPUSPRINT_ADMIN_01_PASSWORD` | ADMIN |
 
-**Important:** The `x-user-id` header simulates identity for teaching. This is **not real authentication** and must not be used as a security system in production. Data is stored **in memory** and is lost on server restart. No real PDF uploads, database, payments or production login are implemented.
+In Swagger UI, execute `POST /api/auth/login` with `{"user_id":"student-1605","password":"<your password>"}`. Copy the returned `access_token`, click **Authorize**, and paste the token. Use `GET /api/auth/me` to check your account.
+
+### Option 2. GitHub OAuth
+
+1. [Register a GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) with the homepage `http://127.0.0.1:8000` and callback `http://127.0.0.1:8000/api/auth/github/callback`.
+2. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in the server environment and restart Uvicorn. Set `GITHUB_CALLBACK_URL` if your callback URL differs. For a public host, use an HTTPS callback.
+3. Open `http://127.0.0.1:8000/api/auth/github/login` in your browser. After authorizing, copy the CampusPrint `access_token` from the JSON response and use it in Swagger UI.
+
+The flow uses the authorization code, state, and PKCE (S256). CampusPrint identifies callers by numeric GitHub ID and assigns them the STUDENT role. Run `python -m scripts.demo` for a self-contained local sign-in and CRUD demo. Orders and print options are held in memory.
 
 ## How integration testing replaces Postman
 
 `tests/` uses a **fresh FastAPI application and fresh in-memory database in every test**. FastAPI's `TestClient` sends full HTTP requests through the routes, role checks, Pydantic validation and business logic, then pytest asserts the status code and JSON response. Tests cover complete CRUD lifecycles, negative validation, forbidden access, ownership, filtering, duplicate codes, pricing snapshots and workflow transitions.
 
 ```python
-response = client.post('/api/orders', headers={'x-user-id':'student-1605'}, json={
+response = client.post('/api/orders', headers={'Authorization': f'Bearer {access_token}'}, json={
     'document_name':'assignment.pdf', 'pages':20, 'copies':2,
     'print_option_id':1, 'binding_option_id':2
 })
@@ -84,14 +106,15 @@ On each push or pull request, `.github/workflows/tests.yml` installs requirement
 
 ## Viva script (30 seconds)
 
-> Sir, I implemented two CampusPrint backend features: Print Option Management and Print Order Management. FastAPI defines the GET, POST, PUT, PATCH and DELETE routes. Pydantic validates inputs. Student, staff and admin demo identities enforce role checks and order ownership. The order service automatically calculates the price. I used pytest and FastAPI TestClient for integration testing; tests send real HTTP requests to the application without starting a separate server, check JSON and status codes, and automatically cover the full CRUD lifecycle plus failure cases. I can show the routes, test files and execute `python -m pytest -v`.
+> Sir, I implemented two CampusPrint backend features: Print Option Management and Print Order Management. FastAPI defines the GET, POST, PUT, PATCH and DELETE routes. Pydantic validates inputs. Signed JWTs identify the caller, and server-side roles enforce permissions and order ownership. The order service automatically calculates the price. I used pytest and FastAPI TestClient for integration testing; tests send real HTTP requests to the application without starting a separate server, check JSON and status codes, and automatically cover the full CRUD lifecycle plus failure cases. I can show the routes, test files and execute `python -m pytest -v`.
 
 ## Folder guide
 
 - `app/options.py` - feature 1 endpoint implementation
 - `app/orders.py` - feature 2 endpoint implementation + quote/workflow
 - `app/models.py` - request/data validation
-- `app/auth.py` - demo identity and role checks
+- `app/auth.py` - local login, JWT verification, and role checks
+- `app/oauth.py` - GitHub OAuth authorization code flow
 - `app/storage.py` - testable in-memory data store
 - `tests/` - automated integration tests
 - `scripts/demo.py` - one-command classroom scenario
