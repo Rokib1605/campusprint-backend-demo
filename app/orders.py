@@ -3,7 +3,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import ValidationError
 
-from app.auth import CurrentUser, DemoUser, require_role
+from app.auth import CurrentUser, require_role
+from app.auth_store import User
 from app.models import OrderInput, OrderPatch, PrintOrder, StatusChange
 from app.storage import MemoryStore, get_store
 
@@ -26,13 +27,13 @@ def find_order(store: MemoryStore, order_id: int) -> PrintOrder:
     return order
 
 
-def check_access(order: PrintOrder, user: DemoUser) -> None:
-    if user.role == "STUDENT" and order.student_id != user.id:
+def check_access(order: PrintOrder, user: User) -> None:
+    if user.role == "USER" and order.student_id != user.id:
         raise HTTPException(status_code=403, detail="You cannot access another student's order")
 
 
-def editable_order(store: MemoryStore, order_id: int, user: DemoUser) -> PrintOrder:
-    require_role(user, "STUDENT")
+def editable_order(store: MemoryStore, order_id: int, user: User) -> PrintOrder:
+    require_role(user, "USER")
     order = find_order(store, order_id)
     check_access(order, user)
     if order.status != "DRAFT":
@@ -61,7 +62,7 @@ def calculate(store: MemoryStore, payload: OrderInput) -> dict[str, int]:
 
 @router.post("", status_code=201)
 def create_order(payload: OrderInput, store: Store, user: CurrentUser):
-    require_role(user, "STUDENT")
+    require_role(user, "USER")
     prices = calculate(store, payload)
     order = PrintOrder(id=store.next_order_id, student_id=user.id, **payload.model_dump(), **prices)
     store.orders[order.id] = order
@@ -78,7 +79,7 @@ def list_orders(
     limit: int = Query(default=10, ge=1, le=50),
 ):
     orders = list(store.orders.values())
-    if user.role == "STUDENT":
+    if user.role == "USER":
         orders = [order for order in orders if order.student_id == user.id]
     if status:
         orders = [order for order in orders if order.status == status]
@@ -128,10 +129,9 @@ def change_status(order_id: int, payload: StatusChange, store: Store, user: Curr
     if payload.status not in TRANSITIONS.get(order.status, set()):
         raise HTTPException(status_code=409, detail=f"Invalid status change: {order.status} -> {payload.status}")
     if payload.status in {"SUBMITTED", "CANCELLED"}:
-        require_role(user, "STUDENT")
+        require_role(user, "USER")
     else:
-        if user.role not in {"STAFF", "ADMIN"}:
-            raise HTTPException(status_code=403, detail="Only staff/admin can advance printing")
+        require_role(user, "ADMIN")
     updated = order.model_copy(update={"status": payload.status})
     store.orders[order_id] = updated
     return {"data": updated}

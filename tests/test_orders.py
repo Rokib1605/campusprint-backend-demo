@@ -33,12 +33,12 @@ def test_student_cannot_see_or_edit_others_order(client, student, other_student,
     assert client.get("/api/orders", headers=student).json()["meta"]["total"] == 1
 
 
-def test_staff_can_list_all_but_cannot_create_student_orders(client, student, other_student, staff, sample_order):
+def test_admin_can_list_all_but_cannot_create_student_orders(client, student, other_student, admin, sample_order):
     client.post("/api/orders", headers=student, json=sample_order)
     client.post("/api/orders", headers=other_student, json=sample_order)
-    assert client.get("/api/orders", headers=staff).json()["meta"]["total"] == 2
-    assert client.post("/api/orders", headers=staff, json=sample_order).status_code == 403
-    assert client.delete("/api/orders/1", headers=staff).status_code == 403
+    assert client.get("/api/orders", headers=admin).json()["meta"]["total"] == 2
+    assert client.post("/api/orders", headers=admin, json=sample_order).status_code == 403
+    assert client.delete("/api/orders/1", headers=admin).status_code == 403
 
 
 def test_invalid_order_input_is_422(client, student, sample_order):
@@ -76,7 +76,7 @@ def test_list_order_filter_and_pagination(client, student, sample_order):
 def test_missing_order_and_unauthorized_request(client, student, sample_order):
     assert client.get("/api/orders/999", headers=student).status_code == 404
     assert client.post("/api/orders", json=sample_order).status_code == 401
-    assert client.get("/api/orders", headers={"x-user-id": "random"}).status_code == 401
+    assert client.get("/api/orders", headers={"x-user-id": "admin-01"}).status_code == 401
 
 
 def test_patch_revalidates_pdf_name(client, student, sample_order):
